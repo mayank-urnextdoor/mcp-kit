@@ -13,7 +13,7 @@ A small TypeScript framework for building [Model Context Protocol](https://model
 The official [`@modelcontextprotocol/sdk`](https://www.npmjs.com/package/@modelcontextprotocol/sdk) gives you the protocol and the transports. It leaves out everything around them: who is calling, what they may do, how often, and what happened. Every MCP server that leaves `localhost` ends up writing that layer. mcp-kit is that layer, kept small enough to read in one sitting (under 1,000 lines of non-comment code in `src/`).
 
 > [!NOTE]
-> **Status: 0.1.0, early.** mcp-kit is not published to npm and has no tagged release yet. Clone it as a starting point or copy `src/` into your project (see [Install](#install)). CI runs typecheck, lint, the test suite and a Docker smoke test on every push to `main`.
+> **Status: 0.1.0, early.** mcp-kit is not published to npm; the first release is [v0.1.0](https://github.com/mayank-urnextdoor/mcp-kit/releases/tag/v0.1.0). Clone it as a starting point or copy `src/` into your project (see [Install](#install)). CI runs typecheck, lint, the test suite and a Docker smoke test on every push to `main`.
 
 <p>
   <a href="#features">Features</a> ·
