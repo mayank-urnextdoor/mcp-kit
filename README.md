@@ -1,11 +1,32 @@
 # mcp-kit
 
-[![CI](https://github.com/mayank-urnextdoor/mcp-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/mayank-urnextdoor/mcp-kit/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<p>
+  <a href="https://github.com/mayank-urnextdoor/mcp-kit/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/mayank-urnextdoor/mcp-kit/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg"></a>
+  <a href="package.json"><img alt="Node >= 22.13" src="https://img.shields.io/badge/node-%3E%3D22.13-339933.svg"></a>
+  <a href="package.json"><img alt="Version 0.1.0, not on npm" src="https://img.shields.io/badge/version-0.1.0%20(not%20on%20npm)-informational.svg"></a>
+  <a href="#architecture"><img alt="MCP: Streamable HTTP and stdio" src="https://img.shields.io/badge/MCP-HTTP%20%7C%20stdio-6f42c1.svg"></a>
+</p>
 
 A small TypeScript framework for building [Model Context Protocol](https://modelcontextprotocol.io) servers that are safe to put on a network.
 
-The official [`@modelcontextprotocol/sdk`](https://www.npmjs.com/package/@modelcontextprotocol/sdk) gives you the protocol and the transports. It leaves out everything around them: who is calling, what they may do, how often, and what happened. Every MCP server that leaves `localhost` ends up writing that layer. mcp-kit is that layer, kept small enough to read in one sitting (roughly 1,000 lines of non-comment code in `src/`).
+The official [`@modelcontextprotocol/sdk`](https://www.npmjs.com/package/@modelcontextprotocol/sdk) gives you the protocol and the transports. It leaves out everything around them: who is calling, what they may do, how often, and what happened. Every MCP server that leaves `localhost` ends up writing that layer. mcp-kit is that layer, kept small enough to read in one sitting (under 1,000 lines of non-comment code in `src/`).
+
+> [!NOTE]
+> **Status: 0.1.0, early.** mcp-kit is not published to npm and has no tagged release yet. Clone it as a starting point or copy `src/` into your project (see [Install](#install)). CI runs typecheck, lint, the test suite and a Docker smoke test on every push to `main`.
+
+<p>
+  <a href="#features">Features</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#defining-tools">Defining tools</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#errors">Errors</a> ·
+  <a href="#security-notes">Security</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#roadmap">Roadmap</a>
+</p>
 
 ## Features
 
@@ -18,9 +39,19 @@ The official [`@modelcontextprotocol/sdk`](https://www.npmjs.com/package/@modelc
 - **Token CLI.** Mint, list and revoke tokens. The plaintext is printed once.
 - **Example server.** Notes CRUD over an in-memory store, with client configs for Claude Code and Claude Desktop.
 
-## Quickstart
+## Install
 
-Requires Node.js 22.13 or later. `npm ci` stops with an `EBADENGINE` error on older versions.
+Requires Node.js 22.13 or later. `npm ci` stops with an `EBADENGINE` error on older versions (`.npmrc` sets `engine-strict`).
+
+| Route | How | When |
+| --- | --- | --- |
+| Clone | `git clone https://github.com/mayank-urnextdoor/mcp-kit.git` then `npm ci` | Run the example server, or start a new server from this repo. |
+| Copy `src/` | Copy `src/` into your project and add `@modelcontextprotocol/sdk` and `zod` (v4) as dependencies | Add the layer to an existing TypeScript server. |
+| Docker | `docker build -t mcp-kit .` from a clone ([Docker](#docker)) | Run the example server in a container. |
+
+There is no npm package. The example server imports from `../../src/index.js` for that reason.
+
+## Quickstart
 
 ```bash
 git clone https://github.com/mayank-urnextdoor/mcp-kit.git
@@ -34,7 +65,7 @@ npm run tokens -- mint --name my-laptop --scopes read,write
 npm run dev
 ```
 
-The server logs the URL it listens on. If `PORT` is already set in your shell, that port is used instead of 3000. To capture only the token (for a script or a secret manager), add `-s`: `npm run -s tokens -- mint ...`. Without it, npm prints its script banner to stdout too.
+The server logs the URL it listens on. `GET /healthz` returns `{"status":"ok"}` without a token, for load balancers and the Docker health check. If `PORT` is already set in your shell, that port is used instead of 3000. To capture only the token (for a script or a secret manager), add `-s`: `npm run -s tokens -- mint ...`. Without it, npm prints its script banner to stdout too.
 
 Other token commands: `npm run tokens -- list` and `npm run tokens -- revoke <id>`. Mint with `--expires-in-days N` for a token that expires.
 
@@ -62,7 +93,7 @@ Invoke-RestMethod http://127.0.0.1:3000/mcp -Method Post -Body $body -ContentTyp
 Or point the [MCP Inspector](https://github.com/modelcontextprotocol/inspector) CLI at it:
 
 ```bash
-npx @modelcontextprotocol/inspector --cli http://127.0.0.1:3000/mcp --transport http   --header "Authorization: Bearer $MCP_KIT_TOKEN" --method tools/list
+npx @modelcontextprotocol/inspector --cli http://127.0.0.1:3000/mcp --transport http --header "Authorization: Bearer $MCP_KIT_TOKEN" --method tools/list
 ```
 
 To run the compiled build instead of `tsx`: `npm run build`, then `npm start` (HTTP) or `node dist/examples/notes-server/main.js --stdio`.
@@ -210,7 +241,7 @@ Tool-level failures come back as a normal `CallToolResult` with `isError: true`.
 }
 ```
 
-The codes are `forbidden`, `invalid_input`, `not_found`, `conflict` and `internal`, plus anything else in `ErrorCode`. Failures before the MCP layer use HTTP status codes and a JSON-RPC error body: `401` (with a `WWW-Authenticate: Bearer` challenge), `403` (origin), `405`, `413`, `429` (with `Retry-After` and `RateLimit-Limit` / `RateLimit-Remaining`). A call to an unknown tool is a JSON-RPC `InvalidParams` error, as the spec requires.
+The codes are `forbidden`, `invalid_input`, `not_found`, `conflict` and `internal`, plus anything else in `ErrorCode`. Failures before the MCP layer use HTTP status codes and a JSON-RPC error body: `404` (wrong path), `401` (with a `WWW-Authenticate: Bearer` challenge), `403` (origin), `405`, `413`, `429` (with `Retry-After` and `RateLimit-Limit` / `RateLimit-Remaining`). A call to an unknown tool is a JSON-RPC `InvalidParams` error, as the spec requires.
 
 Some clients react to any `401` by offering an OAuth sign-in (the MCP Inspector reports `auth_required`). mcp-kit has no OAuth, so treat that as "the token is missing, wrong, expired or revoked". The server log has the exact reason.
 
@@ -236,7 +267,7 @@ npm run build       # emit to dist/
 
 The tests need no network. The HTTP suite starts a real server on `127.0.0.1:0` and drives it with the SDK client and `fetch`.
 
-```
+```text
 src/
   auth/          tokens (mint, parse, verify), bearer parsing, file and in-memory stores
   rate-limit/    token bucket math, RateLimitStore interface, in-memory store
@@ -244,13 +275,12 @@ src/
   server.ts      per-principal McpServer factory (tools/list + tools/call)
   http.ts        Streamable HTTP handler: request id, origin, auth, rate limit, body
   stdio.ts       stdio runner and local principal
+  errors.ts      ToolError, AuthError and error codes
   config.ts      environment parsing for the example server
   logger.ts      JSON line logger with redaction
 examples/notes-server/   runnable example (HTTP and --stdio)
 scripts/tokens.ts        token CLI
 ```
-
-mcp-kit is not published to npm. Clone it as a starting point or copy `src/` into your project. The example imports from `../../src/index.js` for that reason.
 
 ## Roadmap
 
@@ -260,6 +290,10 @@ mcp-kit is not published to npm. Clone it as a starting point or copy `src/` int
 - IP-based throttling of failed authentication attempts.
 - An OpenTelemetry hook for traces around `invokeTool`.
 - An optional stateful HTTP mode (sessions plus resumable SSE) for servers that push notifications.
+
+## Contributing
+
+Bug reports and focused pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first: features start as an issue, every change comes with a test, and security issues go through GitHub's private vulnerability reporting, not public issues.
 
 ## License
 
